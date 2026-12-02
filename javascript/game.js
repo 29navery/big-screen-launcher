@@ -540,8 +540,6 @@ document.addEventListener('click', (event) => {
 
 
 // tut page
-//const params = new URLSearchParams(window.location.search);
-//const flagTut = params.get("flags-tut") === "true";
 
 const tutCover = document.getElementById("tut-cover");
 const tutWindow = document.getElementById("tut-window");
@@ -551,12 +549,6 @@ link.addEventListener("click", () => {
     tutCover.style.display = "block";
     optionsCover.style.display = "none";
 });
-
-//if (!flagTut) {
-//    tutCover.style.display = "none";
-//} else {
-//    tutCover.style.display = "block";
-//}
 
 tutCover.addEventListener('click', (event) => {
     if (event.target === tutCover) {
