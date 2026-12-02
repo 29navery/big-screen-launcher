@@ -604,17 +604,56 @@ async function getPathSizeBytes(targetPath) {
     return total;
 }
 
-ipcMain.handle('get-game-metadata', async (event, gamePath, gameType) => {
+const GAME_SIZE_CACHE_TTL_MS = 5 * 60 * 1000;
+const gameSizeRefreshes = new Set();
+
+function getGameSizePath(gamePath, gameType, game) {
+    const isDirectory = fs.existsSync(gamePath) && fs.statSync(gamePath).isDirectory();
+    if (gameType === 'emu' || game?.type === 'emu') return gamePath;
+    return isDirectory ? gamePath : path.dirname(gamePath);
+}
+
+function refreshGameSizeMetadata(gamePath, sizePath, webContents) {
+    const cacheKey = gamePath.toLowerCase();
+    if (gameSizeRefreshes.has(cacheKey)) return;
+    gameSizeRefreshes.add(cacheKey);
+
+    getPathSizeBytes(sizePath).then(gameSizeBytes => {
+        const checkedAt = new Date().toISOString();
+        let sizeChanged = false;
+        const game = updateSavedGame(gamePath, saved => {
+            sizeChanged = saved.gameSizeBytes !== gameSizeBytes;
+            saved.gameSizeBytes = gameSizeBytes;
+            saved.gameSizeCheckedAt = checkedAt;
+        });
+        if (!game || !sizeChanged || webContents.isDestroyed()) return;
+        webContents.send('game-metadata-update', {
+            gamePath,
+            metadata: {
+                gameSizeBytes,
+                playtimeSeconds: Number.isFinite(game.playtimeSeconds) ? game.playtimeSeconds : 0,
+                lastPlayedAt: game.lastPlayedAt || null
+            }
+        });
+    }).catch(error => {
+        console.warn(`Could not refresh game size for ${gamePath}:`, error);
+    }).finally(() => gameSizeRefreshes.delete(cacheKey));
+}
+
+ipcMain.handle('get-game-metadata', (event, gamePath, gameType) => {
     if (typeof gamePath !== 'string') throw new Error('Invalid game path.');
     const game = readSavedGames().find(item => typeof item.path === 'string' && item.path.toLowerCase() === gamePath.toLowerCase());
-    let sizePath = fs.existsSync(gamePath) && fs.statSync(gamePath).isDirectory() ? gamePath : path.dirname(gamePath);
-    const isEmulatedGame = gameType === 'emu' || game?.type === 'emu';
-    if (isEmulatedGame) {
-        // Emulated game entries point to the ROM or disc image, so report that file's size.
-        sizePath = gamePath;
-    }
+    if (!game) throw new Error('Game no longer exists in the library.');
+
+    const sizePath = getGameSizePath(gamePath, gameType, game);
+    const checkedAt = Date.parse(game.gameSizeCheckedAt || '');
+    const cacheIsFresh = Number.isFinite(game.gameSizeBytes)
+        && Number.isFinite(checkedAt)
+        && Date.now() - checkedAt < GAME_SIZE_CACHE_TTL_MS;
+    if (!cacheIsFresh) refreshGameSizeMetadata(gamePath, sizePath, event.sender);
+
     return {
-        gameSizeBytes: await getPathSizeBytes(sizePath),
+        gameSizeBytes: Number.isFinite(game.gameSizeBytes) ? game.gameSizeBytes : null,
         playtimeSeconds: Number.isFinite(game?.playtimeSeconds) ? game.playtimeSeconds : 0,
         lastPlayedAt: game?.lastPlayedAt || null
     };

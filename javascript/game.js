@@ -1,10 +1,55 @@
-// Load and select artwork for the current library entry.
+// load art
+function formatPlaytime(totalSeconds) {
+    const seconds = Math.max(0, Math.floor(totalSeconds || 0));
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainingSeconds = seconds % 60;
+    if (hours) return `${hours} h ${minutes} m`;
+    if (minutes) return `${minutes} m ${remainingSeconds} s`;
+    return `${remainingSeconds} s`;
+}
+
+function formatGameSize(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+    const value = bytes / (1024 ** unitIndex);
+    return `${value.toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
+}
+
+function updateGameMetadataDisplay(metadata) {
+    const sizeText = document.getElementById('game-size-text');
+    const playtimeText = document.getElementById('play-time-text');
+    const lastPlayedText = document.getElementById('last-played-text');
+    if (sizeText && metadata.gameSizeBytes !== null) sizeText.textContent = formatGameSize(metadata.gameSizeBytes);
+    if (playtimeText) playtimeText.textContent = formatPlaytime(metadata.playtimeSeconds);
+    if (lastPlayedText) {
+        lastPlayedText.textContent = metadata.lastPlayedAt
+            ? new Date(metadata.lastPlayedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+            : 'Never';
+    }
+}
+
+async function loadGameMetadata(game) {
+    updateGameMetadataDisplay({
+        gameSizeBytes: Number.isFinite(game.gameSizeBytes) ? game.gameSizeBytes : null,
+        playtimeSeconds: game.playtimeSeconds,
+        lastPlayedAt: game.lastPlayedAt || null
+    });
+    try {
+        updateGameMetadataDisplay(await ipcRenderer.invoke('get-game-metadata', game.path, game.type));
+    } catch (error) {
+        console.error('Could not load game metadata:', error);
+    }
+}
+
 async function initGamePage() {
     const index = new URLSearchParams(window.location.search).get('index');
     if (index === null) return;
     const games = await ipcRenderer.invoke('load-games');
     const game = games[index];
     if (!game) return;
+    loadGameMetadata(game);
     const types = {cover: 'grid', hero: 'hero', logo: 'logo'};
     const applyArt = () => {
         const hero = document.querySelector('.hero-image');
@@ -83,67 +128,66 @@ async function initGamePage() {
 
 document.addEventListener('DOMContentLoaded', initGamePage);
 
-function formatPlaytime(totalSeconds) {
-    const seconds = Math.max(0, Math.floor(totalSeconds || 0));
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const remainingSeconds = seconds % 60;
-    if (hours) return `${hours} h ${minutes} m`;
-    if (minutes) return `${minutes} m ${remainingSeconds} s`;
-    return `${remainingSeconds} s`;
-}
-
-function formatGameSize(bytes) {
-    if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-    const value = bytes / (1024 ** unitIndex);
-    return `${value.toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
-}
-
-function updateGameMetadataDisplay(metadata) {
-    const sizeText = document.getElementById('game-size-text');
-    const playtimeText = document.getElementById('play-time-text');
-    const lastPlayedText = document.getElementById('last-played-text');
-    if (sizeText && metadata.gameSizeBytes !== null) sizeText.textContent = formatGameSize(metadata.gameSizeBytes);
-    if (playtimeText) playtimeText.textContent = formatPlaytime(metadata.playtimeSeconds);
-    if (lastPlayedText) {
-        lastPlayedText.textContent = metadata.lastPlayedAt
-            ? new Date(metadata.lastPlayedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-            : 'Never';
-    }
-}
-
-async function loadGameMetadata(game) {
-    try {
-        updateGameMetadataDisplay(await ipcRenderer.invoke('get-game-metadata', game.path, game.type));
-    } catch (error) {
-        console.error('Could not load game metadata:', error);
-    }
-}
-
-document.addEventListener('DOMContentLoaded', async () => {
-    const index = new URLSearchParams(window.location.search).get('index');
-    if (index === null) return;
-    try {
-        const games = await ipcRenderer.invoke('load-games');
-        const game = games[index];
-        if (game) await loadGameMetadata(game);
-    } catch (error) {
-        console.error('Could not load game metadata:', error);
-    }
-});
-
 ipcRenderer.on('game-metadata-update', (_event, payload) => {
     const index = new URLSearchParams(window.location.search).get('index');
     if (index === null) return;
     ipcRenderer.invoke('load-games').then(games => {
         const game = games[index];
         if (game && game.path?.toLowerCase() === payload.gamePath?.toLowerCase()) {
-            loadGameMetadata(game);
+            updateGameMetadataDisplay(payload.metadata);
         }
     }).catch(error => console.error('Could not refresh game metadata:', error));
 });
+
+// mc dropdown
+const dropdown = document.getElementById('dropdown');
+const dropdownMenu = document.getElementById('dropdown-menu');
+
+const arrow = document.getElementById('dropdown-arrow');
+
+let animating = false;
+
+async function setupMinecraftVersions() {
+    const versions = await ipcRenderer.invoke('get-minecraft-versions');
+    const list = document.getElementById('minecraft-installed-versions');
+    const dropdownButton = document.getElementById('dropdown');
+    const selectedLabel = dropdownButton?.querySelector('p');
+    const params = new URLSearchParams(window.location.search);
+    const games = await ipcRenderer.invoke('load-games');
+    const game = games[params.get('index')];
+    if (!list || !dropdownButton) return;
+    list.replaceChildren();
+    dropdownButton.style.display = 'flex';
+    if (!versions.length) {
+        if (selectedLabel) selectedLabel.textContent = 'Minecraft — Add Version';
+        const empty = document.createElement('p');
+        empty.textContent = 'No installed versions yet.';
+        list.appendChild(empty);
+        return;
+    }
+    const savedVersion = game?.selectedMinecraftVersion;
+    const selectedVersion = versions.includes(savedVersion) ? savedVersion : versions[0];
+    if (selectedLabel) selectedLabel.textContent = `Minecraft ${selectedVersion}`;
+    if (game && game.selectedMinecraftVersion !== selectedVersion) {
+        game.selectedMinecraftVersion = selectedVersion;
+        await ipcRenderer.invoke('save-games', games);
+    }
+    for (const version of versions) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'minecraft-dropdown-item';
+        item.textContent = `Minecraft ${version}`;
+        item.addEventListener('click', async () => {
+            if (selectedLabel) selectedLabel.textContent = `Minecraft ${version}`;
+            game.selectedMinecraftVersion = version;
+            await ipcRenderer.invoke('save-games', games);
+            dropdownMenu.style.display = 'none';
+        });
+        list.appendChild(item);
+    }
+}
+
+dropdownMenu.style.display = 'none';
 
 // sound
 
@@ -383,57 +427,6 @@ document.getElementById('browser-folder-button').addEventListener('click', async
         ipcRenderer.send('open-game-folder', game.path);
     }
 });
-
-
-// mc dropdown
-const dropdown = document.getElementById('dropdown');
-const dropdownMenu = document.getElementById('dropdown-menu');
-
-const arrow = document.getElementById('dropdown-arrow');
-
-let animating = false;
-
-async function setupMinecraftVersions() {
-    const versions = await ipcRenderer.invoke('get-minecraft-versions');
-    const list = document.getElementById('minecraft-installed-versions');
-    const dropdownButton = document.getElementById('dropdown');
-    const selectedLabel = dropdownButton?.querySelector('p');
-    const params = new URLSearchParams(window.location.search);
-    const games = await ipcRenderer.invoke('load-games');
-    const game = games[params.get('index')];
-    if (!list || !dropdownButton) return;
-    list.replaceChildren();
-    dropdownButton.style.display = 'flex';
-    if (!versions.length) {
-        if (selectedLabel) selectedLabel.textContent = 'Minecraft — Add Version';
-        const empty = document.createElement('p');
-        empty.textContent = 'No installed versions yet.';
-        list.appendChild(empty);
-        return;
-    }
-    const savedVersion = game?.selectedMinecraftVersion;
-    const selectedVersion = versions.includes(savedVersion) ? savedVersion : versions[0];
-    if (selectedLabel) selectedLabel.textContent = `Minecraft ${selectedVersion}`;
-    if (game && game.selectedMinecraftVersion !== selectedVersion) {
-        game.selectedMinecraftVersion = selectedVersion;
-        await ipcRenderer.invoke('save-games', games);
-    }
-    for (const version of versions) {
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'minecraft-dropdown-item';
-        item.textContent = `Minecraft ${version}`;
-        item.addEventListener('click', async () => {
-            if (selectedLabel) selectedLabel.textContent = `Minecraft ${version}`;
-            game.selectedMinecraftVersion = version;
-            await ipcRenderer.invoke('save-games', games);
-            dropdownMenu.style.display = 'none';
-        });
-        list.appendChild(item);
-    }
-}
-
-dropdownMenu.style.display = 'none';
 
 dropdown.addEventListener('click', async () => {
     if (!animating) {
