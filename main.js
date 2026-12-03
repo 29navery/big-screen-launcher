@@ -1441,9 +1441,6 @@ async function performGameDownload(payload, job, signal) {
         const { gameName, downloadUrl, exeName, version, cover } = payload;
         if (!downloadUrl) throw new Error('No download URL provided.');
 
-        // Game titles are also used as folder names. Replace characters Windows
-        // cannot store in a path component while keeping the original title in
-        // the library and UI.
         const safeFolderName = gameName
             .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
             .replace(/\s+/g, ' ')
