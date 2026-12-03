@@ -202,6 +202,11 @@ nav button {
     transition: all 200ms;
 }
 
+nav #plugins-button:not(.feature-flag-enabled),
+nav #report-button:not(.feature-flag-enabled) {
+    display: none;
+}
+
 nav button:is(:hover, .gamepad-hover) {
     background-color: var(--rail-button-color-selected);
     border: 3px solid var(--rail-button-outline-color-selected);

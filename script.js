@@ -1,19 +1,14 @@
 const { ipcRenderer } = require('electron');
-const path = require("node:path");
-const fs = require("node:fs");
-
-const filePath = path.join(__dirname, "app-data.json");
-const data = JSON.parse(fs.readFileSync(filePath, "utf8"));
-const beta = data.beta;
-const addonsEnabled = data.addonsEnabled;
 
 document.addEventListener("DOMContentLoaded", () => {
-    if (!beta) {
-        document.getElementById("report-button").remove()
-    }
-    if (!addonsEnabled) {
-        document.getElementById("plugins-button").remove()
-    }
+    ipcRenderer.invoke('get-app-data').then(data => {
+        const reportButton = document.getElementById("report-button");
+        const pluginsButton = document.getElementById("plugins-button");
+        if (data?.beta) reportButton?.classList.add("feature-flag-enabled");
+        else reportButton?.remove();
+        if (data?.addonsEnabled) pluginsButton?.classList.add("feature-flag-enabled");
+        else pluginsButton?.remove();
+    }).catch(error => console.error('Could not load app feature flags:', error));
 });
 
 // rail stuff

@@ -12,6 +12,15 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+let cachedAppData = {};
+try {
+    cachedAppData = JSON.parse(fs.readFileSync(path.join(__dirname, 'app-data.json'), 'utf8'));
+} catch (error) {
+    console.warn('Could not read app-data.json:', error.message);
+}
+
+ipcMain.handle('get-app-data', () => cachedAppData);
+
 // settings because everything is a loser and hates when I call it before it exists
 const bslDir = path.join(app.getPath('documents'), 'Big Screen Launcher');
 const settingsFilePath = path.join(bslDir, '.settings.json');
