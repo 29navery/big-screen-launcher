@@ -1441,7 +1441,18 @@ async function performGameDownload(payload, job, signal) {
         const { gameName, downloadUrl, exeName, version, cover } = payload;
         if (!downloadUrl) throw new Error('No download URL provided.');
 
-        const gameFolder = path.join(app.getPath('documents'), 'Big Screen Launcher', 'Games', gameName);
+        // Game titles are also used as folder names. Replace characters Windows
+        // cannot store in a path component while keeping the original title in
+        // the library and UI.
+        const safeFolderName = gameName
+            .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/[. ]+$/g, '') || 'Game';
+        const folderName = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$/i.test(safeFolderName)
+            ? `_${safeFolderName}`
+            : safeFolderName;
+        const gameFolder = path.join(app.getPath('documents'), 'Big Screen Launcher', 'Games', folderName);
         fs.mkdirSync(gameFolder, { recursive: true });
         zipPath = path.join(gameFolder, 'download_temp.zip');
 
