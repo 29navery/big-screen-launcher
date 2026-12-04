@@ -802,11 +802,25 @@ ipcMain.handle('fetch-game-art-options', async (event, gameName) => {
     await Promise.all(Object.entries({cover: 'grids', hero: 'heroes', logo: 'logos'}).map(async ([key, endpoint]) => {
         try {
             if (!gameId) { result[key] = []; return; }
-            const res = await net.fetch(WORKER_URL + '/?endpoint=' + endpoint + '/game/' + gameId);
-            if (!res.ok) throw new Error('Artwork request failed: ' + res.status);
-            const data = await res.json();
-            if (!Array.isArray(data.data)) throw new Error('Invalid artwork response.');
-            result[key] = data.data.filter(item => typeof item.url === 'string').map(item => ({url: item.url, thumb: item.thumb || item.url}));
+            const fetchPage = async page => {
+                const apiEndpoint = `${endpoint}/game/${gameId}?page=${page}`;
+                const res = await net.fetch(WORKER_URL + '/?endpoint=' + encodeURIComponent(apiEndpoint));
+                if (!res.ok) throw new Error('Artwork request failed: ' + res.status);
+                const data = await res.json();
+                if (!Array.isArray(data.data)) throw new Error('Invalid artwork response.');
+                return data;
+            };
+
+            const firstPage = await fetchPage(0);
+            const pageSize = Number(firstPage.limit) || firstPage.data.length || 50;
+            const totalPages = Math.ceil((Number(firstPage.total) || firstPage.data.length) / pageSize);
+            const remainingPages = await Promise.all(
+                Array.from({length: Math.max(0, totalPages - 1)}, (_, index) => fetchPage(index + 1))
+            );
+            const allItems = [firstPage, ...remainingPages].flatMap(page => page.data);
+            result[key] = allItems
+                .filter(item => typeof item.url === 'string')
+                .map(item => ({url: item.url, thumb: item.thumb || item.url}));
         } catch (error) {
             console.error('Artwork options error:', error);
             result[key] = null;

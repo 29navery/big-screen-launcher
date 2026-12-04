@@ -94,6 +94,9 @@ async function initGamePage() {
                 img.src = item.thumb;
                 img.alt = type + ' artwork option';
                 img.loading = 'lazy';
+                img.addEventListener('error', () => {
+                    if (img.src !== item.url) img.src = item.url;
+                }, { once: true });
                 button.appendChild(img);
                 button.addEventListener('click', () => {
                     saving = saving.catch(() => {}).then(async () => {

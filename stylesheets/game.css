@@ -473,6 +473,10 @@
     aspect-ratio: 1 / 1;
 }
 
+.logo-art img {
+    object-fit: contain;
+}
+
 
 .info-partition {
     background-color: var(--rail-color);
