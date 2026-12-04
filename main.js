@@ -1458,6 +1458,7 @@ async function performGameDownload(payload, job, signal) {
         const totalBytes = parseInt(response.headers.get('content-length') || '0', 10);
         let transferredBytes = 0;
         const startTime = Date.now();
+        let lastProgressAt = startTime;
         const reader = response.body.getReader();
         const fileStream = fs.createWriteStream(zipPath);
         const waitForDrain = () => new Promise((resolve, reject) => {
@@ -1481,15 +1482,21 @@ async function performGameDownload(payload, job, signal) {
                 transferredBytes += value.length;
                 if (!fileStream.write(Buffer.from(value))) await waitForDrain();
 
-                const percent = totalBytes ? Math.min(100, (transferredBytes / totalBytes) * 100) : 0;
-                const transferredMB = (transferredBytes / (1024 * 1024)).toFixed(1);
-                const totalMB = totalBytes ? (totalBytes / (1024 * 1024)).toFixed(1) : '?';
-                const elapsedSec = Math.max(0.1, (Date.now() - startTime) / 1000);
-                const remainingSec = totalBytes ? Math.ceil((totalBytes - transferredBytes) / (transferredBytes / elapsedSec || 1)) : 0;
-                reportDownloadProgress(job, {
-                    status: 'downloading', percent, transferredMB, totalMB,
-                    etaStr: totalBytes ? `${Math.floor(remainingSec / 60)}m ${remainingSec % 60}s left` : 'Downloading…'
-                });
+                const now = Date.now();
+                if (now - lastProgressAt >= 333) {
+                    const percent = totalBytes ? Math.min(100, (transferredBytes / totalBytes) * 100) : 0;
+                    const transferredMB = (transferredBytes / (1024 * 1024)).toFixed(1);
+                    const totalMB = totalBytes ? (totalBytes / (1024 * 1024)).toFixed(1) : '?';
+                    const elapsedSec = Math.max(0.1, (now - startTime) / 1000);
+                    const speedMbps = (transferredBytes * 8 / elapsedSec / 1_000_000).toFixed(1);
+                    const remainingSec = totalBytes ? Math.ceil((totalBytes - transferredBytes) / (transferredBytes / elapsedSec || 1)) : 0;
+                    reportDownloadProgress(job, {
+                        status: 'downloading', percent, transferredMB, totalMB,
+                        speedMbps,
+                        etaStr: totalBytes ? `${Math.floor(remainingSec / 60)}m ${remainingSec % 60}s left` : 'Downloading…'
+                    });
+                    lastProgressAt = now;
+                }
             }
             await new Promise((resolve, reject) => {
                 const cleanup = () => {

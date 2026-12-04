@@ -231,14 +231,40 @@ if (refreshButton) {
 
 (() => {
     const banner = document.querySelector('.active-download-banner');
-    const title = banner ? banner.querySelector('h2') : null;
-    const statusText = banner ? banner.querySelector('p') : null;
-    const progressFill = banner ? banner.querySelector('.download-bar-fill') : null;
+    const title = document.getElementById('download-title');
+    const statusText = document.getElementById('download-status-text');
+    const durationText = document.getElementById('download-duration-text');
+    const speedText = document.getElementById('download-speed-text');
+    const progressFill = document.getElementById('download-progress');
+    const topbar = document.getElementById('topbar-download-container');
+    const topbarText = document.getElementById('topbar-download-text');
+    const topbarProgress = document.getElementById('topbar-download-progress');
     const stopBtn = document.getElementById('stop-download-button');
     const queueBanner = document.querySelector('.queue-banner');
 
     if (banner) banner.style.display = 'none';
     if (queueBanner) queueBanner.style.display = 'none';
+
+    function renderActiveDownload(active) {
+        if (!active || !banner) return;
+        banner.style.display = 'block';
+        if (topbar) topbar.style.display = 'flex';
+        if (title) title.textContent = active.title || active.gameName || 'Downloading';
+
+        const progress = active.progress || active;
+        const isMinecraft = active.type === 'minecraft' || progress.type === 'minecraft';
+        const percent = Number(progress.percent || 0);
+        if (statusText) {
+            statusText.textContent = isMinecraft
+                ? `${progress.completed || 0}/${progress.total || 0} files installed`
+                : `${progress.transferredMB || '0.0'} MB / ${progress.totalMB || '?'} MB`;
+        }
+        if (durationText) durationText.textContent = progress.etaStr || (isMinecraft ? 'Installing Minecraft…' : 'Connecting…');
+        if (speedText) speedText.textContent = isMinecraft || !progress.speedMbps ? '—' : `${progress.speedMbps} Mbps`;
+        if (progressFill) progressFill.style.width = `${percent.toFixed(1)}%`;
+        if (topbarText) topbarText.textContent = `${active.title || 'Downloading'}${progress.speedMbps ? ` · ${progress.speedMbps} Mbps` : ''}`;
+        if (topbarProgress) topbarProgress.style.width = `${percent.toFixed(1)}%`;
+    }
 
     function renderDownloadState(state) {
         if (!queueBanner) return;
@@ -261,17 +287,8 @@ if (refreshButton) {
         }
 
         const active = state?.active;
-        if (active && banner) {
-            banner.style.display = 'block';
-            if (title) title.textContent = active.title;
-            const progress = active.progress || {};
-            if (statusText && progress.status === 'downloading') {
-                statusText.textContent = active.type === 'minecraft'
-                    ? `${progress.etaStr || 'Installing Minecraft…'} (${progress.completed || 0}/${progress.total || 0} files)`
-                    : `Installing. ${progress.transferredMB || '0.0'} MB / ${progress.totalMB || '?'} MB — ${progress.etaStr || ''}`;
-            }
-            if (progressFill) progressFill.style.width = `${Number(progress.percent || 0)}%`;
-        }
+        if (active) renderActiveDownload(active);
+        else if (topbar) topbar.style.display = 'none';
     }
 
     window.downloadGame = async function(gameName, downloadUrl, exeName, version, size) {
@@ -297,19 +314,14 @@ if (refreshButton) {
         if (!banner) return;
 
         if (data.status === 'downloading') {
-            banner.style.display = 'block';
-            if (title) title.textContent = data.title || data.gameName;
-            if (statusText) {
-                statusText.textContent = data.type === 'minecraft'
-                    ? `${data.etaStr || 'Installing Minecraft…'} (${data.completed || 0}/${data.total || 0} files)`
-                    : `Installing. ${data.transferredMB || '0.0'} MB / ${data.totalMB || '?'} MB — ${data.etaStr || ''}`;
-            }
-            if (progressFill) {
-                progressFill.style.width = `${Number(data.percent || 0).toFixed(1)}%`;
-            }
+            renderActiveDownload(data);
         } else if (data.status === 'completed') {
             if (statusText) statusText.textContent = data.type === 'minecraft' ? 'Minecraft installation complete.' : 'Download Complete! Added to Library.';
+            if (durationText) durationText.textContent = '';
+            if (speedText) speedText.textContent = '';
             if (progressFill) progressFill.style.width = '100%';
+            if (topbarProgress) topbarProgress.style.width = '100%';
+            if (topbarText) topbarText.textContent = 'Download complete';
             setTimeout(() => ipcRenderer.invoke('get-download-state').then(state => {
                 if (!state.active && banner) banner.style.display = 'none';
             }).catch(console.error), 1500);

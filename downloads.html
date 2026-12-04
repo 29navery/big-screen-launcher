@@ -14,7 +14,7 @@
             <img src="favicon.ico">
             <p>Big Screen Launcher</p>
             <p id="version-number" style="font-size: 13px;">v26.0</p>
-            <div class="top-download-bar" id="topbar-download-container">
+            <div class="top-download-bar" id="topbar-download-container" style="display: none;">
                 <p id="topbar-download-text">Downloading...</p>
                 <div class="download-bar">
                     <div class="download-bar-fill" id="topbar-download-progress"></div>
@@ -38,11 +38,17 @@
                 <h1 style="text-indent:25px;">Downloads</h1>
 
                 <div class="active-download-banner" style="display: none;">
-                    <h2 style="margin: 0; font-size: 22px;">Battleblock Theater</h2>
-                    <p>Installing. 7.7 MB / 2.14 GB — 14m 58s left</p>
+                <h2 id="download-title" style="margin: 0; font-size: 22px;">Battleblock Theater</h2>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <p id="download-status-text">Installing. 7.7 MB / 2.14 GB</p>
+                        <p id="download-duration-text">14m 58s left</p>
+                    </div>
                     <!-- download bar -->
-                    <div class="download-bar"><div class="download-bar-fill" style="width: 0;"></div></div>
-                    <button id="stop-download-button" class="stop-download-button">Stop</button>
+                    <div class="download-bar"><div class="download-bar-fill" id="download-progress" style="width: 0;"></div></div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <button id="stop-download-button" class="stop-download-button">Stop</button>
+                        <p id="download-speed-text">24.4Mbps</p>
+                    </div>
                 </div>
                 <div class="queue-banner" style="display: none;">
                     <h2>Queue</h2>
