@@ -74,7 +74,7 @@
     height: 100%;
     width: 50%;
     transition: width 333ms linear;
-    background: linear-gradient(to right, var(--downloading-bar-color1), var(--downloading-bar-color2) );
+    background: var(--downloading-bar-color);
     border-radius: 100px;
     box-shadow: var(--downloading-bar-glow) 0px 0px 15px;
 }

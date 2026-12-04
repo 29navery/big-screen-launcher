@@ -17,8 +17,8 @@
     --link: rgb(178, 159, 255);
 
     --downloading-bar-background-color: #2b2b30;
-    --downloading-bar-color1: #675fff;
-    --downloading-bar-color2: #5f84ff;
+    --downloading-bar-color: linear-gradient(to right, #675fff, #5f84ff);
+    /* --downloading-bar-color: linear-gradient(to right, #675fff, var(#5f84ff) ); */
     --downloading-bar-glow: #675fff;
 
     /* visual properties */
@@ -741,12 +741,13 @@ input:focus {
     height: 6px;
     background-color: var(--downloading-bar-background-color);
     border-radius: 100px;
+    margin-bottom: 0 !important;
 }
 
  .top-download-bar > .download-bar > .download-bar-fill{
     height: 100%;
     width: 50%;
-    background: linear-gradient(to right, var(--downloading-bar-color1), var(--downloading-bar-color2) );
+    background: var(--downloading-bar-color);
     border-radius: 100px;
     box-shadow: var(--downloading-bar-glow) 0px 0px 15px;
 }
