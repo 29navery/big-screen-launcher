@@ -475,6 +475,8 @@
 
 .logo-art img {
     object-fit: contain;
+    padding: 0 6px;
+    width: 92%;
 }
 
 
