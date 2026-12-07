@@ -48,6 +48,7 @@
     "axios": "^1.20.0",
     "electron-updater": "^6.8.11",
     "music-metadata": "^11.16.1",
-    "node-unrar-js": "^2.0.2"
+    "node-unrar-js": "^2.0.2",
+    "unzipper": "^0.12.5"
   }
 }
