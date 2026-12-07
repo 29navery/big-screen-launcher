@@ -245,6 +245,14 @@ if (refreshButton) {
     if (banner) banner.style.display = 'none';
     if (queueBanner) queueBanner.style.display = 'none';
 
+    function formatDownloadSize(valueMB) {
+        const megabytes = Number(valueMB);
+        if (!Number.isFinite(megabytes)) return '?';
+        return megabytes >= 1024
+            ? `${(megabytes / 1024).toFixed(2)} GB`
+            : `${megabytes.toFixed(1)} MB`;
+    }
+
     function renderActiveDownload(active) {
         if (!active || !banner) return;
         banner.style.display = 'block';
@@ -257,7 +265,7 @@ if (refreshButton) {
         if (statusText) {
             statusText.textContent = isMinecraft
                 ? `${progress.completed || 0}/${progress.total || 0} files installed`
-                : `${progress.transferredMB || '0.0'} MB / ${progress.totalMB || '?'} MB`;
+                : `${formatDownloadSize(progress.transferredMB || '0.0')} / ${formatDownloadSize(progress.totalMB)}`;
         }
         if (durationText) durationText.textContent = progress.etaStr || (isMinecraft ? 'Installing Minecraft…' : 'Connecting…');
         if (speedText) speedText.textContent = isMinecraft || !progress.speedMbps ? '—' : `${progress.speedMbps} Mbps`;
@@ -329,7 +337,7 @@ if (refreshButton) {
             if (statusText) statusText.textContent = data.status === 'cancelled' ? 'Download cancelled.' : `Download failed: ${data.error || 'Unknown error'}`;
             setTimeout(() => ipcRenderer.invoke('get-download-state').then(state => {
                 if (!state.active && banner) banner.style.display = 'none';
-            }).catch(console.error), 1500);
+            }).catch(console.error), data.status === 'failed' ? 10000 : 1500);
         }
     });
 })();

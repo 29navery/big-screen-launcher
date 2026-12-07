@@ -1393,6 +1393,9 @@ function flattenIfSingleSubfolder(folderPath) {
     }
 }
 
+const unzipper = require('unzipper');
+const { pipeline } = require('stream/promises');
+
 async function extractArchive(archivePath, destFolder) {
     const fileBuffer = fs.readFileSync(archivePath);
     const headerHex = fileBuffer.subarray(0, 7).toString('hex');
@@ -1447,6 +1450,18 @@ function reportDownloadProgress(job, details) {
             }
         }
     });
+}
+
+function logDownloadError(job, error) {
+    const logPath = path.join(bslDir, 'log.txt');
+    const message = error instanceof Error ? (error.stack || `${error.name}: ${error.message}`) : String(error);
+    const entry = `[${new Date().toISOString()}] Download failed (${job.type}) - ${job.title}\n${message}\n\n`;
+    try {
+        fs.mkdirSync(bslDir, { recursive: true });
+        fs.appendFileSync(logPath, entry, 'utf8');
+    } catch (logError) {
+        console.error(`Could not write download error log to ${logPath}:`, logError);
+    }
 }
 
 async function performGameDownload(payload, job, signal) {
@@ -1585,7 +1600,10 @@ async function runDownloadQueue() {
         } catch (error) {
             const cancelled = activeDownloadController.signal.aborted;
             reportDownloadProgress(job, { status: cancelled ? 'cancelled' : 'failed', percent: job.progress?.percent || 0, error: error.message });
-            if (!cancelled) console.error(`Download job failed (${job.title}):`, error);
+            if (!cancelled) {
+                console.error(`Download job failed (${job.title}):`, error);
+                logDownloadError(job, error);
+            }
         } finally {
             activeDownloadJob = null;
             activeDownloadController = null;

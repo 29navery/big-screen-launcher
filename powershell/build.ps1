@@ -1,7 +1,7 @@
 npm install
 npm install music-metadata
 npm install electron-updater
-npm install adm-zip
+npm install unzipper
 npm install node-unrar-js
 npm audit fix
 npm fund
