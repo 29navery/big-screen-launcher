@@ -428,8 +428,9 @@ app.whenReady().then(() => {
 
     applySettings();
 
-    // Check for a GitHub release whenever the packaged app starts.
+    // chud alert (updates)
     if (app.isPackaged) {
+        autoUpdater.allowPrerelease = true;
         autoUpdater.checkForUpdates().catch((error) => {
             console.error('Update check failed:', error);
         });
