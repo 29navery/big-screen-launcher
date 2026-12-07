@@ -110,6 +110,7 @@ function renderTopbarDownload(state) {
     if (!active) {
         topbarDownloadsContainer.style.display = 'none';
         if (topbarDownloadsProgress) topbarDownloadsProgress.style.width = '0%';
+        topbarDownloadsProgress?.classList.remove('extracting');
         return;
     }
 
@@ -121,6 +122,10 @@ function renderTopbarDownload(state) {
     }
     if (topbarDownloadsProgress) {
         topbarDownloadsProgress.style.width = `${Math.max(0, Math.min(100, Number(progress.percent) || 0))}%`;
+            topbarDownloadsProgress.classList.toggle(
+            'extracting',
+            progress.phase === 'extracting'
+        );
     }
 }
 
@@ -131,7 +136,13 @@ ipcRenderer.on('download-progress', (_event, progress) => {
     if (progress.status === 'completed' || progress.status === 'cancelled' || progress.status === 'failed') return;
     topbarDownloadsContainer.style.display = 'flex';
     if (topbarDownloadsText) topbarDownloadsText.textContent = `${progress.title || progress.gameName} — ${progress.etaStr || 'Downloading…'}`;
-    if (topbarDownloadsProgress) topbarDownloadsProgress.style.width = `${Math.max(0, Math.min(100, Number(progress.percent) || 0))}%`;
+    if (topbarDownloadsProgress) {
+        topbarDownloadsProgress.style.width = `${Math.max(0, Math.min(100, Number(progress.percent) || 0))}%`;
+        topbarDownloadsProgress.classList.toggle(
+            'extracting',
+            progress.phase === 'extracting'
+        );
+    }
 });
 ipcRenderer.invoke('get-download-state').then(renderTopbarDownload).catch(error => console.warn('Could not read download state:', error));
 

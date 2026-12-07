@@ -1582,7 +1582,7 @@ async function performGameDownload(payload, job, signal) {
         }
 
         if (signal.aborted) throw new Error('Download cancelled.');
-        reportDownloadProgress(job, { status: 'downloading', percent: 100, transferredMB: '', totalMB: '', etaStr: 'Extracting game files…' });
+        reportDownloadProgress(job, { status: 'downloading', percent: 100, transferredMB: '', totalMB: '', etaStr: 'Extracting game files…', phase: 'extracting', });
         await extractArchive(zipPath, gameFolder, signal);
         if (signal.aborted) throw new Error('Download cancelled.');
         if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);

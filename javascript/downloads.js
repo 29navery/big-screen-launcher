@@ -260,6 +260,7 @@ if (refreshButton) {
         if (title) title.textContent = active.title || active.gameName || 'Downloading';
 
         const progress = active.progress || active;
+        const isExtracting = progress.phase === 'extracting';
         const isMinecraft = active.type === 'minecraft' || progress.type === 'minecraft';
         const percent = Number(progress.percent || 0);
         if (statusText) {
@@ -272,6 +273,10 @@ if (refreshButton) {
         if (progressFill) progressFill.style.width = `${percent.toFixed(1)}%`;
         if (topbarText) topbarText.textContent = `${active.title || 'Downloading'}${progress.speedMbps ? ` · ${progress.speedMbps} Mbps` : ''}`;
         if (topbarProgress) topbarProgress.style.width = `${percent.toFixed(1)}%`;
+        if (isExtracting) {
+            progressFill.classList.toggle('extracting', isExtracting);
+            topbarProgress.classList.toggle('extracting', isExtracting);
+        }
     }
 
     function renderDownloadState(state) {
@@ -324,6 +329,8 @@ if (refreshButton) {
         if (data.status === 'downloading') {
             renderActiveDownload(data);
         } else if (data.status === 'completed') {
+            progressFill?.classList.remove('extracting');
+            topbarProgress?.classList.remove('extracting');
             if (statusText) statusText.textContent = data.type === 'minecraft' ? 'Minecraft installation complete.' : 'Download Complete! Added to Library.';
             if (durationText) durationText.textContent = '';
             if (speedText) speedText.textContent = '';
@@ -334,6 +341,8 @@ if (refreshButton) {
                 if (!state.active && banner) banner.style.display = 'none';
             }).catch(console.error), 1500);
         } else if (data.status === 'cancelled' || data.status === 'failed') {
+            progressFill?.classList.remove('extracting');
+            topbarProgress?.classList.remove('extracting');
             if (statusText) statusText.textContent = data.status === 'cancelled' ? 'Download cancelled.' : `Download failed: ${data.error || 'Unknown error'}`;
             setTimeout(() => ipcRenderer.invoke('get-download-state').then(state => {
                 if (!state.active && banner) banner.style.display = 'none';
