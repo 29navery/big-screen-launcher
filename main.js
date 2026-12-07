@@ -1,5 +1,7 @@
 // hello I am the electron script
 const { app, BrowserWindow, ipcMain, Tray, Menu, dialog, shell, session, net, safeStorage } = require('electron');
+const unzipper = require('unzipper');
+const { pipeline } = require('stream/promises');
 // Only the first process should initialize the launcher.
 if (!app.requestSingleInstanceLock()) {
     app.quit();
@@ -915,7 +917,6 @@ function hasIpcHandler(channel) {
 const axios = require('axios');
 const https = require('https');
 const http = require('http');
-const AdmZip = require('adm-zip');
 const unrar = require('node-unrar-js');
 const { settings } = require('cluster');
 
@@ -1393,31 +1394,63 @@ function flattenIfSingleSubfolder(folderPath) {
     }
 }
 
-const unzipper = require('unzipper');
-const { pipeline } = require('stream/promises');
+const { Worker } = require('node:worker_threads');
 
-async function extractArchive(archivePath, destFolder) {
-    const fileBuffer = fs.readFileSync(archivePath);
-    const headerHex = fileBuffer.subarray(0, 7).toString('hex');
+async function extractArchive(archivePath, destFolder, signal) {
+    signal.throwIfAborted();
+    const header = Buffer.alloc(7);
+    const fd = fs.openSync(archivePath, 'r');
+
+    try {
+        fs.readSync(fd, header, 0, 7, 0);
+    } finally {
+        fs.closeSync(fd);
+    }
+
+    const headerHex = header.toString('hex');
 
     if (headerHex.startsWith('52617221')) {
-        const extractor = await unrar.createExtractorFromData({ data: fileBuffer });
-        const extracted = extractor.extract({ files: () => true });
-
-        for (const fileData of extracted.files) {
-            const relativePath = fileData.fileHeader.name;
-            const fullPath = path.join(destFolder, relativePath);
-
-            if (fileData.fileHeader.flags.directory) {
-                fs.mkdirSync(fullPath, { recursive: true });
-            } else if (fileData.extraction) {
-                fs.mkdirSync(path.dirname(fullPath), { recursive: true });
-                fs.writeFileSync(fullPath, Buffer.from(fileData.extraction));
+        const worker = new Worker(
+            path.join(__dirname, 'extract-worker.js'),
+            {
+                workerData: { archivePath, destFolder }
             }
-        }
+        );
+        
+        await new Promise((resolve, reject) => {
+            const onAbort = async () => {
+                await worker.terminate();
+                reject(new Error('Extraction cancelled.'));
+            };
+
+            signal.addEventListener('abort', onAbort, { once: true });
+
+            let extractionResult;
+
+            worker.on('message', result => {
+                extractionResult = result;
+            });
+
+            worker.on('error', reject);
+
+            worker.on('exit', code => {
+                signal.removeEventListener('abort', onAbort);
+
+                if (signal.aborted) {
+                    reject(new Error('Extraction cancelled.'));
+                } else if (code !== 0 || extractionResult?.success !== true) {
+                    reject(new Error(extractionResult?.error || `Worker exited with code ${code}`));
+                } else {
+                    resolve();
+                }
+            });
+        });
     } else {
-        const zip = new AdmZip(archivePath);
-        zip.extractAllTo(destFolder, true);
+        await pipeline(
+            fs.createReadStream(archivePath),
+            unzipper.Extract({ path: destFolder}),
+            { signal }
+        );
     }
 }
 
@@ -1550,7 +1583,7 @@ async function performGameDownload(payload, job, signal) {
 
         if (signal.aborted) throw new Error('Download cancelled.');
         reportDownloadProgress(job, { status: 'downloading', percent: 100, transferredMB: '', totalMB: '', etaStr: 'Extracting game files…' });
-        await extractArchive(zipPath, gameFolder);
+        await extractArchive(zipPath, gameFolder, signal);
         if (signal.aborted) throw new Error('Download cancelled.');
         if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
         flattenIfSingleSubfolder(gameFolder);
