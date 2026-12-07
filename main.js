@@ -1,6 +1,5 @@
 // hello I am the electron script
 const { app, BrowserWindow, ipcMain, Tray, Menu, dialog, shell, session, net, safeStorage } = require('electron');
-const unzipper = require('unzipper');
 const { pipeline } = require('stream/promises');
 // Only the first process should initialize the launcher.
 if (!app.requestSingleInstanceLock()) {
@@ -8,7 +7,6 @@ if (!app.requestSingleInstanceLock()) {
     return;
 }
 
-const { autoUpdater } = require('electron-updater');
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -292,10 +290,7 @@ app.on('second-instance', (_event, commandLine) => {
     if (redirectUrl) handleMicrosoftRedirect(redirectUrl);
 });
 
-autoUpdater.autoDownload = true;
-autoUpdater.on('error', (error) => {
-    console.error('Update check failed:', error);
-});
+
 ipcMain.on('restart-app', () => {
     app.relaunch();
     app.exit(0);
@@ -439,6 +434,12 @@ app.whenReady().then(() => {
             console.error('Update check failed:', error);
         });
     }
+});
+
+const { autoUpdater } = require('electron-updater');
+autoUpdater.autoDownload = true;
+autoUpdater.on('error', (error) => {
+    console.error('Update check failed:', error);
 });
 
 app.on('window-all-closed', () => {
@@ -877,8 +878,8 @@ ipcMain.handle('remove-game', async (event, index) => {
     }
 });
 
-const { parseFile } = require('music-metadata');
 ipcMain.handle('extract-mp3-metadata', async (event, filePath) => {
+    const { parseFile } = require('music-metadata');
     try {
         const metadata = await parseFile(filePath);
         const common = metadata.common;
@@ -907,18 +908,8 @@ ipcMain.handle('extract-mp3-metadata', async (event, filePath) => {
     }
 });
 
-function hasIpcHandler(channel) {
-  return ipcMain._invokeHandlers instanceof Map && ipcMain._invokeHandlers.has(channel);
-}
-
 
 // download da shyt
-
-const axios = require('axios');
-const https = require('https');
-const http = require('http');
-const unrar = require('node-unrar-js');
-const { settings } = require('cluster');
 
 let downloadQueue = [];
 let activeDownloadJob = null;
@@ -991,6 +982,7 @@ function getMinecraftArgumentValues(value, variables) {
 }
 
 function extractMinecraftNatives(library, versionFolder, nativesDirectory) {
+    const AdmZip = require('adm-zip');
     if (!matchesMinecraftRules(library.rules)) return;
     const classifierName = library.natives?.windows?.replace('${arch}', process.arch === 'ia32' ? '32' : '64');
     const classifier = classifierName && library.downloads?.classifiers?.[classifierName];
@@ -1397,6 +1389,7 @@ function flattenIfSingleSubfolder(folderPath) {
 const { Worker } = require('node:worker_threads');
 
 async function extractArchive(archivePath, destFolder, signal) {
+    const unzipper = require('unzipper');
     signal.throwIfAborted();
     const header = Buffer.alloc(7);
     const fd = fs.openSync(archivePath, 'r');
