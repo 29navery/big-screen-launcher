@@ -1923,4 +1923,4 @@ ipcMain.handle('get-installed-games', async () => {
 // open game folder
 ipcMain.on('open-game-folder', (event, filePath) => {
     shell.showItemInFolder(filePath);
-});
+}); 
