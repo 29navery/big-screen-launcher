@@ -2,7 +2,7 @@
   "name": "big-screen-launcher",
   "description": "Big Screen Launcher",
   "author": "nicky_lul",
-  "version": "26.0.0-alpha.7",
+  "version": "26.0.0",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
