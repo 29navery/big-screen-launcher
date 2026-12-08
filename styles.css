@@ -718,6 +718,20 @@ input:focus {
 
 /* DOWNLOAD BAR */
 
+@keyframes extracting {
+    from {
+        transform: translateX(0);
+    }
+    to {
+        transform: translateX(233.33%);
+    }
+}
+
+.extracting {
+    width: 30% !important;
+    animation: extracting 1.5s ease-in-out infinite alternate;
+}
+
 .top-download-bar {
     display: flex;
     
