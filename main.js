@@ -1132,6 +1132,7 @@ async function prepareMinecraftLaunch(game) {
     return { javaPath, launchArgs, workingDirectory: game.path, processKey: game.path };
 }
 
+// save the launch flags
 ipcMain.handle('save-game-launch-options', (event, gamePath, value) => {
     if (typeof value !== 'string') throw new Error('Launch options must be text.');
     const games = JSON.parse(fs.readFileSync(gamesFilePath, 'utf8'));
@@ -1142,6 +1143,7 @@ ipcMain.handle('save-game-launch-options', (event, gamePath, value) => {
     return true;
 });
 
+// start game
 ipcMain.handle('launch-game-process', async (event, game) => {
     if (!game) {
         throw new Error('No game payload provided to launch-game-process.');
